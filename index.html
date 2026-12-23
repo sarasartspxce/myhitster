@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Custom Hitster Player</title>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <style>
+        :root {
+            --bg: #FCDCDC;
+            --card: #BECEDA;
+            --accent: #95BCCC;
+            --text: #2B4C59;
+            --muted: #2B4C59;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+        h1 {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            letter-spacing: 1px;
+        }
+        .container {
+            width: 100%;
+            max-width: 400px;
+            background: var(--card);
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 8px 24px #988080;
+            text-align: center;
+        }
+        #reader {
+            width: 100%;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 16px;
+            display: none;
+        }
+        button {
+            background-color: var(--accent);
+            color: #2B4C59;
+            border: none;
+            padding: 14px 24px;
+            font-size: 1rem;
+            font-weight: 700;
+            border-radius: 50px;
+            cursor: pointer;
+            width: 100%;
+            margin-bottom: 12px;
+            transition: transform 0.1s;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        button.secondary {
+            background-color: #FCDCDC;
+            color: var(--text);
+        }
+        #player-box {
+            display: none;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #2B4C59;
+        }
+        .status {
+            color: var(--muted);
+            font-size: 0.9rem;
+            margin-bottom: 16px;
+        }
+        .pulse {
+            width: 60px;
+            height: 60px;
+            background: var(--accent);
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: #FCDCDC;
+        }
+    </style>
+</head>
+<body>
+
+    <h1> ☆ ★ ★ ★ ☆</h1>
+
+    <div class="container">
+        <div id="reader"></div>
+        <button id="scan-btn" onclick="startScanner()">Karte scannen</button>
+        <p class="status" id="status-text">Bereit für die nächste Karte</p>
+
+        <div id="player-box">
+            <div class="pulse" id="play-icon">▶</div>
+            <button id="play-pause-btn" onclick="togglePlay()">Pause</button>
+            <button class="secondary" onclick="resetForNext()">Nächste Karte scannen</button>
+        </div>
+    </div>
+
+    <audio id="audio-player" preload="metadata"></audio>
+
+    <script>
+        let html5QrcodeScanner = null;
+        const audio = document.getElementById('audio-player');
+        const statusText = document.getElementById('status-text');
+        const playerBox = document.getElementById('player-box');
+        const scanBtn = document.getElementById('scan-btn');
+        const readerDiv = document.getElementById('reader');
+        const playPauseBtn = document.getElementById('play-pause-btn');
+        const playIcon = document.getElementById('play-icon');
+
+        function startScanner() {
+            audio.pause();
+            playerBox.style.display = 'none';
+            scanBtn.style.display = 'none';
+            readerDiv.style.display = 'block';
+            statusText.innerText = "Halte den QR-Code in die Kamera...";
+
+            html5QrcodeScanner = new Html5Qrcode("reader");
+            html5QrcodeScanner.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 220, height: 220 } },
+                onScanSuccess,
+                (errorMessage) => { /* Scan läuft */ }
+            ).catch(err => {
+                statusText.innerText = "Kamera-Fehler: " + err;
+                scanBtn.style.display = 'block';
+            });
+        }
+
+        function onScanSuccess(decodedText) {
+            // QR-Code Inhalt (z.B. "001") bereinigen
+            const songId = decodedText.trim();
+            
+            html5QrcodeScanner.stop().then(() => {
+                readerDiv.style.display = 'none';
+                playSong(songId);
+            });
+        }
+
+        function playSong(songId) {
+            // Lädt ausschließlich audio/001.mp3 ohne Metadaten anzuzeigen
+            audio.src = `audio/${songId}.mp3`;
+            playerBox.style.display = 'block';
+            statusText.innerText = "Song läuft – ratet los!";
+            
+            audio.play().then(() => {
+                playPauseBtn.innerText = "Pause";
+                playIcon.innerText = "♫";
+            }).catch(err => {
+                statusText.innerText = "Tippe auf Play zum Starten";
+                playPauseBtn.innerText = "Play";
+                playIcon.innerText = "▶";
+            });
+        }
+
+        function togglePlay() {
+            if (audio.paused) {
+                audio.play();
+                playPauseBtn.innerText = "Pause";
+                playIcon.innerText = "♫";
+            } else {
+                audio.pause();
+                playPauseBtn.innerText = "Play";
+                playIcon.innerText = "▶";
+            }
+        }
+
+        function resetForNext() {
+            audio.pause();
+            audio.src = "";
+            startScanner();
+        }
+    </script>
+</body>
+</html>
